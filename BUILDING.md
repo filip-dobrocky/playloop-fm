@@ -41,6 +41,7 @@ from M-VAVE. If nothing starts at all: `firmware/bsp/tools/fm1_rescue.sh`.
 cd host && ./build.sh              # builds ./sim (clang, strict warnings)
 ./sim t_pages.txt                  # screenshots of all pages to out/
 ./sim t_func.txt                   # functional test: steps, undo, copy pattern, save
+cc -O2 -o bin_test bin_test.c ../app/pl_engine.c -lm && ./bin_test   # 3D: each ear's level and delay
 cd ../web && ./build.sh            # WebAssembly core for the browser emulator
 ```
 

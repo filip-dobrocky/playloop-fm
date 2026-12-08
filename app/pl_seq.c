@@ -30,7 +30,7 @@ step_t step_default(int ch)
     s.on = 1;
     s.vol = DEF_VOL[ch & 3];
     s.len = 6; s.pit = 0; s.bnd = 4; s.bln = 6; s.snd = 0;
-    s.dly = 0; s.pan = 0; s.met = 1; s.mph = 0; s.prob = 100; s.rat = 1;
+    s.dly = 0; s.az = 0; s.el = EL_EAR; s.met = 1; s.mph = 0; s.prob = 100; s.rat = 1;
     return s;
 }
 
@@ -248,9 +248,16 @@ void seq_trigger(int i, const step_t *st, uint32_t when, float vm)
     }
     {
         float v = (float)st->vol / 8.0f;
+        int az = st->az, el = -1;
+        float pan;
+        if (SET.bin) {                               /* the track mixer's pan turns the track around the head */
+            az = ((az + S.tmix[i].pan + 11) % 24 + 24) % 24 - 11;
+            el = st->el;
+        }
+        pan = az_pan(az) * (el == EL_IN ? 0.5f : 1.0f);
         eng_trigger(i, st->snd, when, v * pl_exp2f(0.5f * pl_log2f(v)) * vm /* (vol/8)^1.5 */,
                     pit + tune, dec * pl_powf(1.2f, dk), amt, pl_powf(1.3f, (float)(st->bln - 6)),
-                    (float)st->pan / 4.0f, xfm, tone / 10.0f, to, m, Q.cur_slot);
+                    pan, xfm, tone / 10.0f, to, m, Q.cur_slot, (az + 24) % 24, el);
     }
 }
 
@@ -339,7 +346,7 @@ void mix_send(void)
     for (c = 0; c < NTRK; c++) {
         const tmix_t *t = &S.tmix[c];
         float g = (float)t->lev / 100.0f;
-        eng_set_track(c, g > 0.0f ? pl_powf(g, 1.6f) : 0.0f, (float)t->pan / 8.0f, t->drive / 100.0f, t->verb / 100.0f);
+        eng_set_track(c, g > 0.0f ? pl_powf(g, 1.6f) : 0.0f, SET.bin ? 0.0f : (float)t->pan / 8.0f, t->drive / 100.0f, t->verb / 100.0f);
     }
 }
 

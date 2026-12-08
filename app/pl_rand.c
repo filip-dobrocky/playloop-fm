@@ -263,7 +263,7 @@ void rnd_track(int i)
                 int accent = beat == 2 ? 1 : (beat == 0 ? 0 : -2);
                 x.vol = (int8_t)pl_clampi(base.vol + accent, 1, 8);
                 if (x.snd == 0 && beat == 2 && rndf() < st->ohat) x.snd = 1;
-                if (st->wide) x.pan = (int8_t)rnd(-2, 2);
+                if (st->wide) x.az = (int8_t)(rnd(-2, 2) * 3 / 2);
             } else if (w <= 3) {                           /* ghost note */
                 x.vol = (int8_t)pl_clampi(base.vol - rnd(2, 3), 1, 8);
             }
@@ -278,7 +278,7 @@ void rnd_track(int i)
                 x.pit = (int8_t)pitch;
                 x.snd = (int8_t)(perc_sound - 1);
                 if (st->bend) x.bnd = (int8_t)rnd(-6, 6);
-                if (st->wide) x.pan = (int8_t)rnd(-3, 3);
+                if (st->wide) x.az = (int8_t)(rnd(-3, 3) * 3 / 2);
             }
             if (i == 0 && st->kbend && rndf() < 0.35f) x.bnd = (int8_t)rnd(1, 3);   /* 808 slide down */
             if (st->swing && s % 2 == 0) x.dly = st->swing;                        /* late off-16ths */

@@ -7,3 +7,5 @@ host/cmp/one
 host/cmp/bench
 __pycache__/
 host/mirror_test
+third_party/
+host/bin_test

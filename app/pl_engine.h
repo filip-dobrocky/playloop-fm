@@ -23,6 +23,7 @@ typedef struct {
     uint32_t time;              /* engine clock, samples */
     uint8_t ch, snd, mto, kind; /* kind 0 note, 1 duck, 2 sync pulse */
     uint8_t bank;               /* the pattern whose kit plays it */
+    int8_t az, el;              /* binaural place (pl_hrtf.h indices); el < 0 or past the table: pan */
     float vol, pitch, decmul, modamt, modrate, pan, xfm, tone, mamt;
 } eng_event_t;
 
@@ -32,7 +33,8 @@ uint32_t eng_now(void);                            /* samples rendered so far */
 
 int eng_push(const eng_event_t *e);                /* 0: the queue was full */
 void eng_trigger(int ch, int snd, uint32_t when, float vol, float pitch, float decmul, float modamt,
-                 float modrate, float pan, float xfm, float tone, int morph_to, float morph_amt, int bank);
+                 float modrate, float pan, float xfm, float tone, int morph_to, float morph_amt, int bank,
+                 int az, int el);
 /* where the kits live: sound (bank, ch, snd) is at base + ((bank * 4 + ch) * 4 + snd) * stride, its 18 values
  * at offset; read when a note fires (NULL: the factory kit) */
 void eng_set_kit_source(const void *base, int stride, int offset);

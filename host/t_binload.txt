@@ -1,0 +1,4 @@
+flash load out/bin.bin
+wait 3600
+echo --- loaded: the places as saved
+place

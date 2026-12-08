@@ -49,14 +49,14 @@ const char *nav_info(int slot)
     switch (NAV_SLOT[slot & 15]) {
     case PG_STEP: return "Level, ratchet, chance";
     case PG_PITCH: return "The note of each step";
-    case PG_GROOVE: return "Swing delay and pan";
+    case PG_GROOVE: return "Delay, place, length, height";
     case PG_TRACK: return "All tracks, lengths";
     case PG_SOUND: return "Pick and roll sounds";
     case PG_SYNTH: return "Shape the sounds";
     case PG_RANDOM: return "Roll grooves and kits";
     case PG_FX: return "Hold effects, record";
     case PG_MIX: return "Level, comp, drive, verb; hold K S H P: the track";
-    case NAV_TEMPO: return "Tempo and swing";
+    case NAV_TEMPO: return "Tempo, swing, 3D";
     case PG_SETUP: return "Colours, USB, LEDs, sync";
     case NAV_HELP: return "How it all works";
     case PG_PATTERN: return "16 patterns, copy";
@@ -207,11 +207,6 @@ static void edit_steps(int knob, int d)
 {
     step_t *t[STEPS], *last = &CH[Q.cur].last;
     int n = edit_targets(t), i, changed = 0;
-    if (U.page == PG_GROOVE && knob == 3) {          /* swing: the whole groove (song-wide) */
-        S.swing = (uint8_t)pl_clampi(S.swing + d, 50, 75);
-        ui_mark_dirty();
-        return;
-    }
     if (n) undo_touch(U_TRACK, Q.cur_slot, Q.cur);
     for (i = -1; i < n; i++) {                       /* -1: the next note follows the edit */
         step_t *st = i < 0 ? last : t[i];
@@ -226,8 +221,9 @@ static void edit_steps(int knob, int d)
             break;
         case PG_GROOVE:
             if (knob == 0) st->dly = (int8_t)pl_clampi(st->dly + d, 0, 7);
-            else if (knob == 1) st->pan = (int8_t)pl_clampi(st->pan + d, -4, 4);
-            else st->len = (int8_t)pl_clampi(st->len + d, 1, 12);
+            else if (knob == 1) st->az = (int8_t)(((st->az + d + 11) % 24 + 24) % 24 - 11);   /* round the head */
+            else if (knob == 2) st->len = (int8_t)pl_clampi(st->len + d, 1, 12);
+            else st->el = (int8_t)pl_clampi(st->el + d, 0, EL_IN);
             break;
         default:                                     /* STEP: how the hit comes */
             if (knob == 0) st->vol = (int8_t)pl_clampi(st->vol + d, 1, 8);
@@ -269,6 +265,13 @@ void ui_touch_bend(int px)
 
 static void knob(int k, int d)
 {
+    if (U.overlay == OV_TEMPO && k < 2) {           /* the tempo screen: KNOB 1 swing, KNOB 2 3D */
+        if (k == 0) S.swing = (uint8_t)pl_clampi(S.swing + d, 50, 75);
+        else { SET.bin = d > 0; mix_send(); }
+        U.overlay_until = now_ms + 2500u;
+        ui_mark_dirty();
+        return;
+    }
     if (k == 3 && fx_any_live() && Q.focus_fx >= 0) {   /* an effect held: KNOB 4 is its amount, on every page */
         fx_bend(Q.focus_fx, (float)d / 24.0f);
         ui_mark_dirty();

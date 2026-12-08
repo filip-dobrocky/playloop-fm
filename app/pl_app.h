@@ -40,12 +40,21 @@ typedef struct {
     uint8_t on;                          /* a note is set */
     int8_t vol, len, pit, bnd, bln;      /* 1..8, 1..12, -24..24, -8..8, 1..12 */
     int8_t snd;                          /* 0..3 */
-    int8_t dly, pan;                     /* 0..7 (eighths of a step late), -4..4 */
+    int8_t dly;                          /* 0..7 (eighths of a step late) */
+    int8_t az, el;                       /* place: -11..12 (15 degrees, clockwise, 0 front, 12 behind); EL_* */
     int8_t met, mph;                     /* plays on loop mph of every met */
     int8_t prob;                         /* 10..100 % */
     int8_t rat;                          /* ratchet: 1, 2, 3, 4 or 6 hits inside the step (1.1) */
 } step_t;
 extern const int8_t RATCHETS[5];
+#define EL_EAR 2                         /* elevations: -40 -20 0 20 40 60 90 degrees (pl_hrtf.h), then */
+#define EL_IN 7                          /* inside the head: no HRTF */
+static inline float az_pan(int az)      /* stereo pan -1..1 of a place: behind folds onto the sides */
+{
+    int a = az * 15;
+    if (a > 90) a = 180 - a; else if (a < -90) a = -180 - a;
+    return (float)a / 90.0f;
+}
 
 typedef struct {
     step_t s[STEPS];
@@ -136,6 +145,7 @@ typedef struct {                         /* settings (saved with the user sounds
     uint8_t palette, invert, leds, sync, swing_view, rnd_style, rnd_density, lib_open;
     uint8_t screen_safe;                 /* 1: the panel at 12 MHz (C held at power-on toggles it) */
     uint8_t usb_only;                    /* 1: the device's own output is silent while a computer records over USB */
+    uint8_t bin;                         /* 1: binaural (3D) placement for headphones */
 } settings_t;
 
 extern song_t S;                         /* the working song */

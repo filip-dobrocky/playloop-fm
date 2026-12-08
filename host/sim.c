@@ -4,7 +4,7 @@
  * (PPM + the LEDs), a WAV of the output and the flash image.
  *   sim SCRIPT [OUTDIR]
  * Script lines:  wait MS | down CTRL | up CTRL | tap CTRL [MS] | turn ENC CLICKS | pot 0..1023 |
- *                shot NAME | wav FILE|off | flash load|save FILE | echo TEXT | stat | tmix | songmode
+ *                shot NAME | wav FILE|off | flash load|save FILE | echo TEXT | stat | tmix | songmode | place
  * CTRL: PLAY REC FX SCL ENV LFO EDIT GLO HOME SAVE ARP SEQ OCT- OCT+ | w1..w16 (white keys) |
  *       K S H P S1 S2 S3 S4 MUTE CLEAR UNDO (black keys);  ENC: SELECT ALGO PRESETS K1 K2 K3 K4 */
 #include <stdio.h>
@@ -361,6 +361,12 @@ int main(int argc, char **argv)
             fwrite(flash, 1, sizeof flash, ff);
             fclose(ff);
         } else if (!strcmp(cmd, "echo")) printf("%s\n", line + 5);
+        else if (!strcmp(cmd, "place")) {        /* the current track's notes: step:azimuth/height, and 3D */
+            int i, t = a[0] ? atoi(a) : Q.cur;
+            printf("3D %d swing %d places", SET.bin, S.swing);
+            for (i = 0; i < 16; i++) { const step_t *st = &S.pat[Q.cur_slot].t[t].s[i]; if (st->on) printf(" %d:%d/%d", i + 1, st->az, st->el); }
+            printf("\n");
+        }
         else if (!strcmp(cmd, "steps")) {        /* the current track's steps as a row: . note, number = vol */
             int i, t = a[0] ? atoi(a) : Q.cur;
             char row[17];

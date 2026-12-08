@@ -100,6 +100,11 @@ static void rname(rbuf_t *r, char *s)
 
 static int rat_index(int r) { int k; for (k = 0; k < 5; k++) if (RATCHETS[k] == r) return k; return 0; }
 
+/* before 1.5 a step had a pan -4..4 (22.5 degrees); now a place: 15 degrees round the head and a height */
+static int old_pan(int az) { return pl_clampi((int)(az_pan(az) * 4.0f + (az < 0 ? -0.5f : 0.5f)), -4, 4); }
+static int old_az(int p) { return (p * 3 + (p > 0) - (p < 0)) / 2; }
+static int place_new(const step_t *s) { return s->on && (s->el != EL_EAR || old_az(old_pan(s->az)) != s->az); }
+
 static int step_pack(const step_t *s, uint8_t *o)   /* 38 bits in 5 bytes, 1.1: the ratchet in a 6th */
 {
     uint32_t lo = 0, hi = 0;
@@ -110,7 +115,7 @@ static int step_pack(const step_t *s, uint8_t *o)   /* 38 bits in 5 bytes, 1.1: 
     lo |= (uint32_t)(pl_clampi(s->bln, 1, 12) - 1) << 18;
     lo |= (uint32_t)(s->snd & 3) << 22;
     lo |= (uint32_t)pl_clampi(s->dly, 0, 7) << 24;
-    lo |= (uint32_t)(pl_clampi(s->pan, -4, 4) + 4) << 27;
+    lo |= (uint32_t)(old_pan(s->az) + 4) << 27;    /* 1.5: the exact place in 'B' */
     hi |= (uint32_t)cond_index(s);
     hi |= (uint32_t)(pl_clampi(s->prob, 10, 100) / 10 - 1) << 3;
     o[0] = (uint8_t)lo; o[1] = (uint8_t)(lo >> 8); o[2] = (uint8_t)(lo >> 16); o[3] = (uint8_t)(lo >> 24);
@@ -130,7 +135,8 @@ static void step_unpack(const uint8_t *o, step_t *s, int v2)
     s->bln = (int8_t)pl_clampi((int)((lo >> 18) & 15u) + 1, 1, 12);
     s->snd = (int8_t)((lo >> 22) & 3u);
     s->dly = (int8_t)((lo >> 24) & 7u);
-    s->pan = (int8_t)pl_clampi((int)((lo >> 27) & 15u) - 4, -4, 4);
+    s->az = (int8_t)old_az(pl_clampi((int)((lo >> 27) & 15u) - 4, -4, 4));
+    s->el = EL_EAR;
     cond_set(s, (int)(hi & 7u));
     s->prob = (int8_t)(pl_clampi((int)((hi >> 3) & 15u), 0, 9) * 10 + 10);
     s->rat = v2 ? RATCHETS[pl_clampi(o[5], 0, 4)] : 1;
@@ -249,6 +255,22 @@ int store_song_encode(uint8_t *buf, int cap)
     w8(&w, 'M');                                   /* 1.3: the track mixer, at the end (older versions stop before it) */
     for (i = 0; i < NTRK; i++) {
         w8(&w, S.tmix[i].lev); w8(&w, (uint8_t)S.tmix[i].pan); w8(&w, S.tmix[i].drive); w8(&w, S.tmix[i].verb);
+    }
+    if (!w.bad) {   /* 1.5: the places the old pan cannot say, a step mask per track; only if there are any, and only if
+         * they fit (else the song keeps the nearest old pans) */
+        int at = w.n, any = 0;
+        w8(&w, 'B');
+        for (n = 0; n < SLOTS; n++)
+            if ((used >> n) & 1u)
+                for (i = 0; i < NTRK; i++) {
+                    uint16_t m = 0;
+                    for (s = 0; s < STEPS; s++) if (place_new(&S.pat[n].t[i].s[s])) m |= (uint16_t)(1u << s);
+                    w16(&w, m);
+                    any |= m;
+                    for (s = 0; s < STEPS; s++)
+                        if ((m >> s) & 1u) w8(&w, (uint8_t)((S.pat[n].t[i].s[s].az + 11) | S.pat[n].t[i].s[s].el << 5));
+                }
+        if (!any || w.bad) { w.n = at; w.bad = 0; }
     }
     return w.bad ? -1 : w.n;
 }
@@ -378,6 +400,21 @@ int store_song_decode(const uint8_t *buf, int len)
             S.tmix[i].drive = (uint8_t)pl_clampi(r8(&r), 0, 100);
             S.tmix[i].verb = (uint8_t)pl_clampi(r8(&r), 0, 100);
         }
+        if (!r.bad && r.at < len && buf[r.at] == 'B') {   /* 1.5: the steps' places (else: from the old pan) */
+            r.at++;
+            for (n = 0; n < SLOTS && !r.bad; n++)
+                if ((used >> n) & 1u)
+                    for (i = 0; i < NTRK; i++) {
+                        uint16_t m = (uint16_t)r16(&r);
+                        for (s = 0; s < STEPS; s++)
+                            if ((m >> s) & 1u) {
+                                step_t *st = &S.pat[n].t[i].s[s];
+                                int b = r8(&r);
+                                st->az = (int8_t)pl_clampi((b & 31) - 11, -11, 12);
+                                st->el = (int8_t)(b >> 5);
+                            }
+                    }
+        }
     }
     return r.bad ? -1 : 0;
 }
@@ -389,7 +426,7 @@ int store_user_encode(uint8_t *buf, int cap)
     int u, k;
     w8(&w, 'P'); w8(&w, 'L'); w8(&w, 'U'); w8(&w, '1');
     w8(&w, (uint8_t)(SET.palette | 0x80u)); w8(&w, SET.invert); w8(&w, SET.leds); w8(&w, SET.sync >= 3 ? SET.sync + 3 : SET.sync);
-    w8(&w, SET.rnd_style); w8(&w, SET.rnd_density); w8(&w, SET.lib_open); w8(&w, (uint8_t)((SET.usb_only == 1) | SET.screen_safe << 1 | (SET.usb_only == 2) << 2));
+    w8(&w, SET.rnd_style); w8(&w, SET.rnd_density); w8(&w, SET.lib_open); w8(&w, (uint8_t)((SET.usb_only == 1) | SET.screen_safe << 1 | (SET.usb_only == 2) << 2 | SET.bin << 3));
     for (u = 0; u < NUSER; u++) if (user_used[u]) m |= 1u << u;
     w32(&w, m);
     for (u = 0; u < NUSER; u++) {
@@ -429,6 +466,7 @@ int store_user_decode(const uint8_t *buf, int len)
         int b = r8(&r);
         SET.usb_only = (uint8_t)((b & 4) ? 2 : (b & 1));
         SET.screen_safe = (uint8_t)((b >> 1) & 1);
+        SET.bin = (uint8_t)((b >> 3) & 1);
     }
     m = r32(&r);
     for (u = 0; u < NUSER; u++) {

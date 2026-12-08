@@ -1,0 +1,32 @@
+wait 3600
+tap LFO
+down w5
+turn K2 6
+turn K4 4
+up w5
+down w9
+turn K2 6
+turn K4 -4
+up w9
+down w13
+turn K2 -3
+turn K4 5
+up w13
+echo --- K: placed steps, then 3D on, swing 60
+place
+shot bin_groove
+turn SELECT 1
+turn K1 10
+turn K2 1
+turn SELECT -1
+shot bin_tempo
+place
+wav out/bin.wav
+tap PLAY
+wait 2200
+tap PLAY
+wait 600
+wav off
+echo --- autosave
+wait 4500
+flash save out/bin.bin

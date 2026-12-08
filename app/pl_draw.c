@@ -156,9 +156,10 @@ static void draw_note_tall(int x, int y, int h, const step_t *st, int ins)
         for (k = 0; k < st->rat; k++) g_fill(x + 1 + k * gap, by + 4, 1, 3, C_PAPER);
     }
     if (st->met > 1) g_tri(x, by + bh - 4, x, by + bh - 1, x + 3, by + bh - 1, C_PAPER);   /* meta: a second cut */
-    if (U.page == PG_GROOVE && st->pan) {              /* pan: a paper tick across the bar */
-        int px = x + 6 + st->pan * 5 / 4;
-        g_fill(px - 1 < x ? x : px - 1, by + 2, 2, bh - 3 > 1 ? bh - 3 : 1, C_XOR);
+    if (U.page == PG_GROOVE && (st->az || st->el != EL_EAR)) {   /* place: a paper tick, across = side, up = height */
+        int px = x + 6 + (int)(az_pan(st->az) * 5.0f), hh = bh - 3 > 1 ? bh - 3 : 1, w = st->az > 6 || st->az < -6 ? 1 : 2;
+        if (st->el == EL_IN) g_fill(px - 1 < x ? x : px - 1, by + 2, w, hh, C_XOR);   /* inside: the whole bar */
+        else g_fill(px - 1 < x ? x : px - 1, by + 2 + (hh - 3) * (6 - st->el) / 6, w, 3, C_XOR);   /* behind: thin */
     }
     if (U.page == PG_SOUND || U.page == PG_SYNTH) {   /* the sound slot, as a digit */
         char d[2] = {(char)('1' + (st->snd & 3)), 0};
@@ -275,14 +276,16 @@ static void fill_step_slots(kslot_t *k, char *cap, int capn)
         break;
     case PG_GROOVE:
         slot_label(&k[0], "Delay"); g_fmt(k[0].value, 20, "%d/8", t->dly); k[0].frac = t->dly / 7.0f;
-        slot_label(&k[1], "Pan");
-        if (t->pan == 0) pl_strncpy(k[1].value, "C", 20);
-        else g_fmt(k[1].value, 20, "%c%d", t->pan < 0 ? 'L' : 'R', t->pan < 0 ? -t->pan : t->pan);
-        k[1].frac = t->pan / 4.0f; k[1].bi = 1;
+        slot_label(&k[1], "Place");                   /* degrees round the head: C front, B behind */
+        if (t->az == 0) pl_strncpy(k[1].value, "C", 20);
+        else if (t->az == 12) pl_strncpy(k[1].value, "B", 20);
+        else g_fmt(k[1].value, 20, "%c%d", t->az < 0 ? 'L' : 'R', (t->az < 0 ? -t->az : t->az) * 15);
+        k[1].frac = az_pan(t->az); k[1].bi = 1;
         slot_label(&k[2], "Length"); g_itoa(t->len, k[2].value); k[2].frac = (t->len - 1) / 11.0f;
-        slot_label(&k[3], "Swing");
-        if (S.swing <= 50) pl_strncpy(k[3].value, "OFF", 20); else g_fmt(k[3].value, 20, "%d%%", S.swing);
-        k[3].frac = (S.swing - 50) / 25.0f;
+        slot_label(&k[3], "Height");
+        if (t->el == EL_IN) pl_strncpy(k[3].value, "IN", 20);
+        else { static const int8_t ELD[7] = {-40, -20, 0, 20, 40, 60, 90}; g_fmt(k[3].value, 20, ELD[t->el] > 0 ? "+%d" : "%d", ELD[t->el]); }
+        k[3].frac = t->el / (float)EL_IN;
         break;
     case PG_TRACK: {
         static const char *const PS[3] = {"PLAY", "MUTE", "SOLO"};
@@ -408,9 +411,9 @@ static void knob_slots(kslot_t *k, char *cap, int capn, const char **hint)
         if (h >= 0) {                                 /* a track key held: that track's place in the mix */
             const tmix_t *t = &S.tmix[h];
             g_fmt(k[0].label, 20, "%c level", TRK[h]); g_itoa(t->lev, k[0].value); k[0].frac = t->lev / 100.0f;
-            slot_label(&k[1], "Pan");
+            slot_label(&k[1], SET.bin ? "Turn" : "Pan");   /* 3D: the track turns round the head, 15 degrees a click */
             if (!t->pan) pl_strncpy(k[1].value, "C", 20);
-            else g_fmt(k[1].value, 20, "%c%d", t->pan < 0 ? 'L' : 'R', t->pan < 0 ? -t->pan : t->pan);
+            else g_fmt(k[1].value, 20, "%c%d", t->pan < 0 ? 'L' : 'R', (t->pan < 0 ? -t->pan : t->pan) * (SET.bin ? 15 : 1));
             k[1].frac = t->pan / 8.0f; k[1].bi = 1;
             slot_label(&k[2], "Drive");
             if (t->drive) g_fmt(k[2].value, 20, "%d%%", t->drive); else pl_strncpy(k[2].value, "OFF", 20);
@@ -693,8 +696,9 @@ static void draw_layer(int kind)
         g_fill(12, off + 150, GW - 24, 1, C_PAPER);
         if (S.swing <= 50) pl_strncpy(b, "Swing off", sizeof b); else g_fmt(b, sizeof b, "Swing %d%%", S.swing);
         g_text(b, 12, off + 160, C_PAPER);
+        g_text(SET.bin ? "3D on" : "3D off", 12, off + 182, C_PAPER);
         g_disc(GW - 24, off + 167, on ? 9 : 4, C_PAPER);
-        g_text("Turn SELECT", 12, off + 214, C_PAPER);
+        g_text("SELECT tempo, K1 swing, K2 3D", 12, off + 214, C_PAPER);
     } else if (kind == 2) {                            /* morph */
         scene_big(15, fx_clock[NFX], 33);              /* as the MORPH effect looks, held */
         g_caps("MORPH", 8, 8, 4, C_PAPER);
@@ -973,7 +977,7 @@ static void draw_cell(int s, const track_t *tr, int head, int silent)
                 float k = (float)dt / 1000.0f;
                 my += (int)(4.0f * hit_lv[s] * pl_expf(-k / 0.09f) * pl_cosf(k * 6.2832f * 7.0f) + 0.5f);
             }
-            int mx = x + CW / 2 - 4 + (U.page == PG_GROOVE ? st->pan * 3 : 0);
+            int mx = x + CW / 2 - 4 + (U.page == PG_GROOVE ? (int)(az_pan(st->az) * 12.0f) : 0);
             g_fill(mx, my, 8, 8, C_PAPER);
         }
         if (st->prob < 100) {                          /* chance: a meter up the left edge */

@@ -14,12 +14,14 @@
 #include "pl_engine.h"
 #include "pl_math.h"
 #include "pl_port.h"
+#include "pl_hrtf.h"
 
 #define BLK 64                       /* the bus is built in blocks; events split them */
 #define QSIZE 128
 #define PEND 64
 #define VOICE_OFF 0.0006f            /* -64 dB: a voice part is finished */
 #define FADE_S 0.003f                /* retrigger fade of the old tail */
+#define HIST 64                      /* HRIR taps - 1 + the longest ITD, rounded up */
 
 /* ------------------------------------------------------------ patches */
 
@@ -225,6 +227,7 @@ static void voice_trigger(voice_t *v, voice_t *tail, const patch_t *p, const eng
     if (pan > 1.0f) pan = 1.0f;
     v->gl = p->level * (pan > 0.0f ? 1.0f - pan : 1.0f);
     v->gr = p->level * (pan < 0.0f ? 1.0f + pan : 1.0f);
+    if (e->el >= 0 && e->el < HRTF_NEL) v->gl = v->gr = p->level;   /* binaural: mono into the track's HRIRs */
     v->fade = 1.0f;
     v->fadestep = 0.0f;
     v->active = 1;
@@ -405,15 +408,12 @@ static void voice_render(voice_t *v, float *L, float *R, int n)
     if (v->fadestep > 0.0f) {                      /* a tail: ramps down, then it is done */
         float f = v->fade, fs = v->fadestep;
         for (i = 0; i < n; i++) {
-            float y = vtmp[i] * f;
-            L[i] += y * gl;
-            R[i] += y * gr;
+            vtmp[i] *= f;
             f -= fs;
             if (f <= 0.0f) { f = 0.0f; fs = 0.0f; }
         }
         v->fade = f;
         if (f <= 0.0f) v->active = 0;
-        return;
     }
     for (i = 0; i < n; i++) {
         L[i] += vtmp[i] * gl;
@@ -457,12 +457,36 @@ static float vk[BLK];
 /* the stems (USB STEMS): each track's voices on their own, mono, before the bus (duck, effects, master), for one
  * eng_render call of up to STEM_N frames. Only while asked for: the voices then go through a scratch pair first. */
 #define STEM_N 128  /* one FM-1 half; the host sim renders in pieces of 128 too */
-static float stem_m[ENG_NCH][STEM_N] PL_POOL;
+/* binaural (3D): each track's last place and its mono input, HIST samples of past and then this segment. The
+ * stems' buffer: STEMS and 3D do not run together (no pool or RAM left for both; the stems are mono anyway) */
+static union { float stem[ENG_NCH][STEM_N]; float bin[ENG_NCH][HIST + BLK]; } sb PL_POOL;
+typedef char sb_fits[HIST + BLK <= STEM_N ? 1 : -1];
+static volatile int8_t tk_az[ENG_NCH], tk_el[ENG_NCH] = {-1, -1, -1, -1};
+static uint8_t bin_fresh[ENG_NCH];                 /* 0: the past in sb.bin is not this track's */
+
+static inline float hrir_dot(const float *h, const float *x)   /* x: the newest sample, older ones before it */
+{
+    float a = 0.0f;
+    int k;
+    for (k = 0; k < HRTF_TAPS; k++) a += h[k] * x[-k];
+    return a;
+}
+
+static void track_bin(int c, float *l, float *r, int m)   /* l: the track's mono in, l / r: its two ears out */
+{
+    int az = tk_az[c], el = tk_el[c], mz = (HRTF_NAZ - az) % HRTF_NAZ, j;   /* the right ear: the mirror's left */
+    float *b = sb.bin[c];
+    const float *hl = HRIR[el][az], *hr = HRIR[el][mz], *xl = b + HIST - HRITD[el][az], *xr = b + HIST - HRITD[el][mz];
+    if (!bin_fresh[c]) { for (j = 0; j < HIST; j++) b[j] = 0.0f; bin_fresh[c] = 1; }
+    for (j = 0; j < m; j++) b[HIST + j] = l[j];
+    for (j = 0; j < m; j++) { l[j] = hrir_dot(hl, xl + j); r[j] = hrir_dot(hr, xr + j); }
+    for (j = 0; j < HIST; j++) b[j] = b[m + j];
+}
 static float st_l[BLK], st_r[BLK];                     /* (RAM: the pool is full) */
 static volatile int stems_on;
 static int stem_off;
 void eng_set_stems(int on) { stems_on = on != 0; }
-const float *eng_stem(int c) { return stem_m[c & (ENG_NCH - 1)]; }
+const float *eng_stem(int c) { return sb.stem[c & (ENG_NCH - 1)]; }
 
 /* sync pulses: their own lane, never delayed by notes */
 #define CKQ 32
@@ -635,6 +659,8 @@ static void fire_event(const eng_event_t *e)
     if (e->kind == 1) { duck = 0.2f; return; }
     if (e->ch >= ENG_NCH || e->snd >= ENG_NSND || e->bank >= ENG_NBANK) return;
     kit_get(&p, e->bank, e->ch, e->snd);
+    if (e->el >= 0 && e->el < HRTF_NEL && e->az >= 0 && e->az < HRTF_NAZ) { tk_az[e->ch] = e->az; tk_el[e->ch] = e->el; }
+    else { tk_el[e->ch] = -1; bin_fresh[e->ch] = 0; }
     if ((e->mamt > 0.001f && e->mto != e->snd) || e->tone != 0.0f) {
         patch_t t = p;
         if (e->mamt > 0.001f && e->mto != e->snd && e->mto < ENG_NSND) {
@@ -738,7 +764,7 @@ static void render_block(float *outl, float *outr, int n)
             float g = (float)tk_gain[c] * (1.0f / 255.0f), pn = (float)tk_pan[c] * (1.0f / 127.0f), dv01 = (float)tk_drv[c] * (1.0f / 255.0f);
             float snd = (float)tk_send[c] * (1.0f / 255.0f) * (c == 0 ? 1.0f : duck), gl, gr, pk = tk_pk[c];
             int m = next - pos, j, stem = stems_on && stem_off + n <= STEM_N;
-            float *sm = stem ? &stem_m[c][stem_off + pos] : 0;
+            float *sm = stem ? &sb.stem[c][stem_off + pos] : 0;
             if (!tails[c].active && !voices[c].active) {
                 if (stem) for (j = 0; j < m; j++) sm[j] = 0.0f;
                 continue;
@@ -750,6 +776,8 @@ static void render_block(float *outl, float *outr, int n)
                 float gi = 0.5f + dv01 * 5.5f, dout = 1.0f / pl_ftanh(gi);
                 for (j = 0; j < m; j++) { st_l[j] = pl_ftanh(st_l[j] * gi) * dout; st_r[j] = pl_ftanh(st_r[j] * gi) * dout; }
             }
+            if (stems_on) bin_fresh[c] = 0;
+            else if (tk_el[c] >= 0) track_bin(c, st_l, st_r, m);
             gl = g * (pn > 0.0f ? 1.0f - pn : 1.0f);
             gr = g * (pn < 0.0f ? 1.0f + pn : 1.0f);
             for (j = 0; j < m; j++) {
@@ -1218,7 +1246,8 @@ void eng_init(float sample_rate)
 }
 
 void eng_trigger(int ch, int snd, uint32_t when, float vol, float pitch, float decmul, float modamt,
-                 float modrate, float pan, float xfm, float tone, int morph_to, float morph_amt, int bank)
+                 float modrate, float pan, float xfm, float tone, int morph_to, float morph_amt, int bank,
+                 int az, int el)
 {
     eng_event_t e;
     e.time = when;
@@ -1228,6 +1257,7 @@ void eng_trigger(int ch, int snd, uint32_t when, float vol, float pitch, float d
     e.snd = (uint8_t)snd;
     e.vol = vol; e.pitch = pitch; e.decmul = decmul; e.modamt = modamt; e.modrate = modrate;
     e.pan = pan; e.xfm = xfm; e.tone = tone;
+    e.az = (int8_t)az; e.el = (int8_t)el;
     e.mto = (uint8_t)(morph_to < 0 || morph_to >= ENG_NSND ? snd : morph_to);
     e.mamt = morph_amt;
     eng_push(&e);
