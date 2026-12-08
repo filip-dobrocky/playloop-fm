@@ -73,7 +73,7 @@ const char *page_button(int p, int *twice)
     switch (p) {
     case PG_STEP: *twice = 2; return "HOME";
     case PG_PITCH: return "SCL";
-    case PG_GROOVE: return "LFO";
+    case PG_GROOVE: *twice = 1; return "LFO";
     case PG_TRACK: *twice = 2; return "HOME";
     case PG_SOUND: *twice = 1; return "ENV";
     case PG_SYNTH: *twice = 1; return "EDIT";
@@ -92,6 +92,7 @@ const char *page_again(int p)
 {
     switch (p) {
     case PG_TRACK: return "HOME again: Steps";
+    case PG_GROOVE: return "LFO again: scatter places";
     case PG_SOUND: return "ENV again: roll dice";
     case PG_SYNTH: return "EDIT again: next row";
     case PG_RANDOM: return "ARP again: roll";
@@ -404,6 +405,23 @@ static void roll(int all)
     }
     U.rolled_at = now_ms;
     toast(msg);
+    ui_mark_dirty();
+}
+
+static void scatter(void)                            /* LFO again: the track's notes (or the held ones) anywhere round the head */
+{
+    step_t *st = cur_steps();
+    int i, n = 0;
+    undo_touch(U_TRACK, Q.cur_slot, Q.cur);
+    for (i = 0; i < STEPS; i++) {
+        if (!st[i].on || (U.held_steps && !((U.held_steps >> i) & 1u))) continue;
+        st[i].az = (signed char)pl_rng_range(&RNG, -11, 12);
+        st[i].el = (unsigned char)pl_rng_range(&RNG, 0, EL_IN);   /* every height, inside the head too */
+        n++;
+    }
+    for (i = 0; i < NKEYS; i++)                      /* a held key chose the steps: its release does not toggle */
+        if (white_of[i] >= 0 && ((U.held_steps >> white_of[i]) & 1u)) key_used[i] = 1;
+    toast(n ? (SET.bin ? "places scattered" : "places scattered (3D off)") : "no notes to scatter");
     ui_mark_dirty();
 }
 
@@ -877,7 +895,10 @@ static void button_down(int b)
         break;
     case B_HOME: break;                               /* on release: STEP; held: the page map */
     case B_SCL: go_page(PG_PITCH); break;
-    case B_LFO: go_page(PG_GROOVE); break;
+    case B_LFO:
+        if (U.page == PG_GROOVE) scatter();          /* again: every note somewhere else round the head */
+        else go_page(PG_GROOVE);
+        break;
     case B_ENV:
         if (U.page == PG_SOUND) dice();               /* again: roll the dice on this sound */
         else go_page(PG_SOUND);

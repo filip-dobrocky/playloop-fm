@@ -64,6 +64,8 @@ first, MIDI last.
 For headphones. Each step gets a **place**: LFO (Groove) KNOB 2 turns it round the head in 15° steps (C front,
 R15 … R165, B behind, L165 … L15), KNOB 4 sets its **height**: −40, −20, 0, +20, +40, +60, +90 (straight above), and
 **IN**, inside the head. Turn SELECT to show the tempo, then KNOB 2 switches 3D on or off (KNOB 1 is swing now).
+**LFO again** scatters the track's notes anywhere round the head, at any height (inside too); hold white keys
+first to scatter only those steps. Press it again for another throw; UNDO goes back to before the run.
 
 - 3D on: every hit goes through a pair of head-related filters (32 taps per ear plus the delay between the ears),
   measured on the MIT KEMAR dummy head (Bill Gardner and Keith Martin, MIT Media Lab, 1994), diffuse-field

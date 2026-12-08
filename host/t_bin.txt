@@ -15,6 +15,20 @@ up w13
 echo --- K: placed steps, then 3D on, swing 60
 place
 shot bin_groove
+echo --- LFO again: scatter the track, then undo
+wait 600
+tap LFO
+place
+tap UNDO
+place
+echo --- scatter only the held step 5
+wait 600
+down w5
+tap LFO
+up w5
+place
+tap UNDO
+place
 turn SELECT 1
 turn K1 10
 turn K2 1

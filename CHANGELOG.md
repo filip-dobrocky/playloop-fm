@@ -7,6 +7,7 @@ Newest first.
 - **3D:** binaural placement for headphones. Each step has a place round the head (24 positions, 15° apart) and a
   height (−40° to straight above, or inside the head), on the LFO page's KNOB 2 and KNOB 4. Swing moves to the
   tempo screen (KNOB 1), next to the 3D switch (KNOB 2). HRTFs: MIT KEMAR (Gardner and Martin, 1994).
+- **3D:** LFO again on the LFO page scatters the track's places at random (or only the held steps).
 
 ## 1.4.4
 
