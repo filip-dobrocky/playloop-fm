@@ -41,7 +41,8 @@ typedef struct {
     int8_t vol, len, pit, bnd, bln;      /* 1..8, 1..12, -24..24, -8..8, 1..12 */
     int8_t snd;                          /* 0..3 */
     int8_t dly;                          /* 0..7 (eighths of a step late) */
-    int8_t az, el;                       /* place: -11..12 (15 degrees, clockwise, 0 front, 12 behind); EL_* */
+    signed char az : 5;                  /* place: -11..12 (15 degrees, clockwise, 0 front, 12 behind) */
+    unsigned char el : 3;                /* height: EL_* (one byte, as the old pan: the song and undo are in the full pool) */
     int8_t met, mph;                     /* plays on loop mph of every met */
     int8_t prob;                         /* 10..100 % */
     int8_t rat;                          /* ratchet: 1, 2, 3, 4 or 6 hits inside the step (1.1) */
