@@ -33,8 +33,8 @@ the 16 white keys, and the knob bar at the bottom shows what KNOB 1–4 currentl
 | PLAY / REC | start/stop, record |
 | FX held | white keys become 16 effects, on any page; KNOB 4 sets the strength of the held effect |
 
-**Pages:** HOME steps (volume, ratchet, chance, loops; HOME again: Tracks, an overview of all four tracks, KNOB 1–4 = length of K/S/H/P, white key = end of the selected track, hold K/S/H/P + knob = its clock x2, x1, /2 or /4, i.e. 1/32 to 1/4, shown under its length) · SCL pitch · LFO groove (delay, place
-around the head, note length, height; see 3D below) · ENV sound (ENV again: dice, gentle at first,
+**Pages:** HOME steps (volume, ratchet, chance, loops; HOME again: Tracks, an overview of all four tracks, KNOB 1–4 = length of K/S/H/P, white key = end of the selected track, hold K/S/H/P + knob = its clock x2, x1, /2 or /4, i.e. 1/32 to 1/4, shown under its length) · SCL pitch · LFO groove (place round
+the head, height, delay, note length; see 3D below) · ENV sound (ENV again: dice, gentle at first,
 then stronger) · EDIT synth parameters (again: next column) · ARP random (styles: four, break, euclid, electro, hip hop, glitch, idm, trap, clicks, dnb, dub, garage, footwork, ambient; tap: re-roll the track,
 hold: everything including the kit) · FX punch-in effects · GLO mix (the sum, with the K S H P rail beside it; hold K/S/H/P and KNOB 1–4 set that track’s level, pan, drive and reverb send, saved with the song) (again: Setup: COLORS 7 palettes (NIGHT, AMBER and one for each FM-1 case colour: TEAL, BLUE, LILAC, FLAME, BONE), each normal and inverted · USB BOTH/ONLY/STEMS/GRID/DRUM (GRID: a pad controller plays the punch-ins; DRUM: the four middle pads play the tracks K S / H P, with velocity; pressing both lower corner pads together switches live); Launchpad and grid: hold a track pad and tap a step = the track ends there; monome grid (FTDI and CDC models, 64 or 128) directly on the FM-1 port: set GRID, it is the left 8×8 as with the Launchpad, on the 128 the right half holds morph (column 9) plus play and REC (top) · LEDS · SYNC OFF, MIDI IN, PULSE (Pocket Operator / Volca clock on the left, only with headphones), BT OUT, BT IN: see “Syncing”) · SEQ patterns (hold one,
 tap another = copy; again: song with pattern and repeats per position; on the song page hold SEQ: fill song, SEQ = patterns with notes, SAVE = all 16) · SAVE library (SAVE again: save, hold a key: load).
@@ -61,11 +61,13 @@ first, MIDI last.
 
 ## 3D: binaural placement (new in 1.5)
 
-For headphones. Each step gets a **place**: LFO (Groove) KNOB 2 turns it round the head in 15° steps (C front,
-R15 … R165, B behind, L165 … L15), KNOB 4 sets its **height**: −40, −20, 0, +20, +40, +60, +90 (straight above), and
+For headphones. Each step gets a **place**: LFO (Groove) KNOB 1 turns it round the head in 15° steps (C front,
+R15 … R165, B behind, L165 … L15), KNOB 2 sets its **height**: −40, −20, 0, +20, +40, +60, +90 (straight above), and
 **IN**, inside the head. Turn SELECT to show the tempo, then KNOB 2 switches 3D on or off (KNOB 1 is swing now).
-**LFO again** scatters the track's notes anywhere round the head, at any height (inside too); hold white keys
-first to scatter only those steps. Press it again for another throw; UNDO goes back to before the run.
+KNOB 3 is the delay, KNOB 4 the length. On the steps, the square sits as high as the note: higher = above the
+head, sideways = left/right; smaller = behind, hollow = inside the head.
+**LFO again** scatters the track's notes anywhere round the head, at any height (inside too); **hold LFO**: all
+back to the centre. Hold white keys first to change only those steps. UNDO goes back to before.
 
 - 3D on: every hit goes through a pair of head-related filters (32 taps per ear plus the delay between the ears),
   measured on the MIT KEMAR dummy head (Bill Gardner and Keith Martin, MIT Media Lab, 1994), diffuse-field

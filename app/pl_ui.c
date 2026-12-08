@@ -49,7 +49,7 @@ const char *nav_info(int slot)
     switch (NAV_SLOT[slot & 15]) {
     case PG_STEP: return "Level, ratchet, chance";
     case PG_PITCH: return "The note of each step";
-    case PG_GROOVE: return "Delay, place, length, height";
+    case PG_GROOVE: return "Place, height, delay, length";
     case PG_TRACK: return "All tracks, lengths";
     case PG_SOUND: return "Pick and roll sounds";
     case PG_SYNTH: return "Shape the sounds";
@@ -92,7 +92,7 @@ const char *page_again(int p)
 {
     switch (p) {
     case PG_TRACK: return "HOME again: Steps";
-    case PG_GROOVE: return "LFO again: scatter places";
+    case PG_GROOVE: return "LFO again: scatter, hold: centre";
     case PG_SOUND: return "ENV again: roll dice";
     case PG_SYNTH: return "EDIT again: next row";
     case PG_RANDOM: return "ARP again: roll";
@@ -221,10 +221,10 @@ static void edit_steps(int knob, int d)
             else st->bln = (int8_t)pl_clampi(st->bln + d, 1, 12);
             break;
         case PG_GROOVE:
-            if (knob == 0) st->dly = (int8_t)pl_clampi(st->dly + d, 0, 7);
-            else if (knob == 1) st->az = (int8_t)(((st->az + d + 11) % 24 + 24) % 24 - 11);   /* round the head */
-            else if (knob == 2) st->len = (int8_t)pl_clampi(st->len + d, 1, 12);
-            else st->el = (int8_t)pl_clampi(st->el + d, 0, EL_IN);
+            if (knob == 0) st->az = (int8_t)(((st->az + d + 11) % 24 + 24) % 24 - 11);   /* round the head */
+            else if (knob == 1) st->el = (int8_t)pl_clampi(st->el + d, 0, EL_IN);
+            else if (knob == 2) st->dly = (int8_t)pl_clampi(st->dly + d, 0, 7);
+            else st->len = (int8_t)pl_clampi(st->len + d, 1, 12);
             break;
         default:                                     /* STEP: how the hit comes */
             if (knob == 0) st->vol = (int8_t)pl_clampi(st->vol + d, 1, 8);
@@ -408,20 +408,20 @@ static void roll(int all)
     ui_mark_dirty();
 }
 
-static void scatter(void)                            /* LFO again: the track's notes (or the held ones) anywhere round the head */
+static void scatter(int centre)   /* LFO again: the track's notes (or the held ones) anywhere round the head; held: centred */
 {
     step_t *st = cur_steps();
     int i, n = 0;
     undo_touch(U_TRACK, Q.cur_slot, Q.cur);
     for (i = 0; i < STEPS; i++) {
         if (!st[i].on || (U.held_steps && !((U.held_steps >> i) & 1u))) continue;
-        st[i].az = (signed char)pl_rng_range(&RNG, -11, 12);
-        st[i].el = (unsigned char)pl_rng_range(&RNG, 0, EL_IN);   /* every height, inside the head too */
+        st[i].az = (signed char)(centre ? 0 : pl_rng_range(&RNG, -11, 12));
+        st[i].el = (unsigned char)(centre ? EL_EAR : pl_rng_range(&RNG, 0, EL_IN));   /* every height, inside too */
         n++;
     }
     for (i = 0; i < NKEYS; i++)                      /* a held key chose the steps: its release does not toggle */
         if (white_of[i] >= 0 && ((U.held_steps >> white_of[i]) & 1u)) key_used[i] = 1;
-    toast(n ? (SET.bin ? "places scattered" : "places scattered (3D off)") : "no notes to scatter");
+    toast(!n ? "no notes to place" : centre ? "places centred" : SET.bin ? "places scattered" : "places scattered (3D off)");
     ui_mark_dirty();
 }
 
@@ -895,9 +895,8 @@ static void button_down(int b)
         break;
     case B_HOME: break;                               /* on release: STEP; held: the page map */
     case B_SCL: go_page(PG_PITCH); break;
-    case B_LFO:
-        if (U.page == PG_GROOVE) scatter();          /* again: every note somewhere else round the head */
-        else go_page(PG_GROOVE);
+    case B_LFO:                                       /* (on GROOVE: on release, a scatter; held: centred) */
+        if (U.page != PG_GROOVE) { go_page(PG_GROOVE); btn_used[B_LFO] = 1; }
         break;
     case B_ENV:
         if (U.page == PG_SOUND) dice();               /* again: roll the dice on this sound */
@@ -980,6 +979,7 @@ static void button_up(int b, uint32_t held)
     if (b == B_HOME && !btn_used[B_HOME] && held < NAV_HOLD_MS) go_page(U.page == PG_STEP ? PG_TRACK : PG_STEP);   /* again: TRACKS */
     if (b == B_FX && !btn_used[B_FX] && held < TAP_MS) go_page(PG_FX);
     if (b == B_ARP && U.page == PG_RANDOM && !btn_used[B_ARP]) roll(0);
+    if (b == B_LFO && U.page == PG_GROOVE && !btn_used[B_LFO]) scatter(0);
     if ((b == B_OCTDN || b == B_OCTUP) && !btn_used[b]) {
         int p = U.page + (b == B_OCTUP ? 1 : -1);
         go_page((p + NPAGES) % NPAGES);
@@ -1097,6 +1097,11 @@ void ui_frame(const pl_input_t *in)
     if (((in->buttons >> B_SEQ) & 1u) && U.page == PG_SONG && !btn_used[B_SEQ] && U.ask_kind == 0 && now_ms - btn_at[B_SEQ] >= HOLD_MS) {
         btn_used[B_SEQ] = 1;
         song_ask_fill();
+    }
+    /* LFO held on GROOVE: the places back to the front, ear high */
+    if (((in->buttons >> B_LFO) & 1u) && U.page == PG_GROOVE && !btn_used[B_LFO] && now_ms - btn_at[B_LFO] >= HOLD_MS) {
+        btn_used[B_LFO] = 1;
+        scatter(1);
     }
     /* ARP held on RANDOM: everything + kit */
     if (((in->buttons >> B_ARP) & 1u) && U.page == PG_RANDOM && !btn_used[B_ARP] && now_ms - btn_at[B_ARP] >= HOLD_MS) {

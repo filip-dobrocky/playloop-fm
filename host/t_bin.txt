@@ -1,16 +1,16 @@
 wait 3600
 tap LFO
 down w5
-turn K2 6
-turn K4 4
+turn K1 6
+turn K2 4
 up w5
 down w9
-turn K2 6
-turn K4 -4
+turn K1 6
+turn K2 -4
 up w9
 down w13
-turn K2 -3
-turn K4 5
+turn K1 -3
+turn K2 5
 up w13
 echo --- K: placed steps, then 3D on, swing 60
 place
@@ -18,6 +18,12 @@ shot bin_groove
 echo --- LFO again: scatter the track, then undo
 wait 600
 tap LFO
+place
+tap UNDO
+place
+echo --- hold LFO: the track back to the centre, then undo
+wait 600
+tap LFO 800
 place
 tap UNDO
 place

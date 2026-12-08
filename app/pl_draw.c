@@ -124,7 +124,7 @@ static float lane_frac(const step_t *st, int *bi)   /* the page's value of a ste
     *bi = 0;
     switch (U.page) {
     case PG_PITCH: *bi = 1; return (float)st->pit / 24.0f;
-    case PG_GROOVE: return (float)st->dly / 7.0f;
+    case PG_GROOVE: return st->el == EL_IN ? 0.5f : (float)st->el / (float)(EL_IN - 1);   /* height */
     case PG_TRACK: return (float)(st->len - 1) / 11.0f;
     default: return (float)(st->vol - 1) / 7.0f;
     }
@@ -156,10 +156,10 @@ static void draw_note_tall(int x, int y, int h, const step_t *st, int ins)
         for (k = 0; k < st->rat; k++) g_fill(x + 1 + k * gap, by + 4, 1, 3, C_PAPER);
     }
     if (st->met > 1) g_tri(x, by + bh - 4, x, by + bh - 1, x + 3, by + bh - 1, C_PAPER);   /* meta: a second cut */
-    if (U.page == PG_GROOVE && (st->az || st->el != EL_EAR)) {   /* place: a paper tick, across = side, up = height */
-        int px = x + 6 + (int)(az_pan(st->az) * 5.0f), hh = bh - 3 > 1 ? bh - 3 : 1, w = st->az > 6 || st->az < -6 ? 1 : 2;
-        if (st->el == EL_IN) g_fill(px - 1 < x ? x : px - 1, by + 2, w, hh, C_XOR);   /* inside: the whole bar */
-        else g_fill(px - 1 < x ? x : px - 1, by + 2 + (hh - 3) * (6 - st->el) / 6, w, 3, C_XOR);   /* behind: thin */
+    if (U.page == PG_GROOVE && (st->az || st->el == EL_IN)) {   /* place: a paper tick across (behind: thin); inside: a cross */
+        int px = x + 6 + (int)(az_pan(st->az) * 5.0f), w = st->az > 6 || st->az < -6 ? 1 : 2;
+        g_fill(px - 1 < x ? x : px - 1, by + 2, w, bh - 3 > 1 ? bh - 3 : 1, C_XOR);
+        if (st->el == EL_IN && bh >= 8) g_fill(x + 2, by + bh / 2, 8, 1, C_XOR);
     }
     if (U.page == PG_SOUND || U.page == PG_SYNTH) {   /* the sound slot, as a digit */
         char d[2] = {(char)('1' + (st->snd & 3)), 0};
@@ -275,17 +275,17 @@ static void fill_step_slots(kslot_t *k, char *cap, int capn)
         slot_label(&k[3], "Rate"); g_itoa(t->bln, k[3].value); k[3].frac = (t->bln - 1) / 11.0f;
         break;
     case PG_GROOVE:
-        slot_label(&k[0], "Delay"); g_fmt(k[0].value, 20, "%d/8", t->dly); k[0].frac = t->dly / 7.0f;
-        slot_label(&k[1], "Place");                   /* degrees round the head: C front, B behind */
-        if (t->az == 0) pl_strncpy(k[1].value, "C", 20);
-        else if (t->az == 12) pl_strncpy(k[1].value, "B", 20);
-        else g_fmt(k[1].value, 20, "%c%d", t->az < 0 ? 'L' : 'R', (t->az < 0 ? -t->az : t->az) * 15);
-        k[1].frac = az_pan(t->az); k[1].bi = 1;
-        slot_label(&k[2], "Length"); g_itoa(t->len, k[2].value); k[2].frac = (t->len - 1) / 11.0f;
-        slot_label(&k[3], "Height");
-        if (t->el == EL_IN) pl_strncpy(k[3].value, "IN", 20);
-        else { static const int8_t ELD[7] = {-40, -20, 0, 20, 40, 60, 90}; g_fmt(k[3].value, 20, ELD[t->el] > 0 ? "+%d" : "%d", ELD[t->el]); }
-        k[3].frac = t->el / (float)EL_IN;
+        slot_label(&k[0], "Place");                   /* degrees round the head: C front, B behind */
+        if (t->az == 0) pl_strncpy(k[0].value, "C", 20);
+        else if (t->az == 12) pl_strncpy(k[0].value, "B", 20);
+        else g_fmt(k[0].value, 20, "%c%d", t->az < 0 ? 'L' : 'R', (t->az < 0 ? -t->az : t->az) * 15);
+        k[0].frac = az_pan(t->az); k[0].bi = 1;
+        slot_label(&k[1], "Height");
+        if (t->el == EL_IN) pl_strncpy(k[1].value, "IN", 20);
+        else { static const int8_t ELD[7] = {-40, -20, 0, 20, 40, 60, 90}; g_fmt(k[1].value, 20, ELD[t->el] > 0 ? "+%d" : "%d", ELD[t->el]); }
+        k[1].frac = t->el / (float)EL_IN;
+        slot_label(&k[2], "Delay"); g_fmt(k[2].value, 20, "%d/8", t->dly); k[2].frac = t->dly / 7.0f;
+        slot_label(&k[3], "Length"); g_itoa(t->len, k[3].value); k[3].frac = (t->len - 1) / 11.0f;
         break;
     case PG_TRACK: {
         static const char *const PS[3] = {"PLAY", "MUTE", "SOLO"};
@@ -978,7 +978,9 @@ static void draw_cell(int s, const track_t *tr, int head, int silent)
                 my += (int)(4.0f * hit_lv[s] * pl_expf(-k / 0.09f) * pl_cosf(k * 6.2832f * 7.0f) + 0.5f);
             }
             int mx = x + CW / 2 - 4 + (U.page == PG_GROOVE ? (int)(az_pan(st->az) * 12.0f) : 0);
-            g_fill(mx, my, 8, 8, C_PAPER);
+            if (U.page == PG_GROOVE && st->el == EL_IN) g_rect(mx, my, 8, 8, C_PAPER);   /* inside the head: hollow */
+            else if (U.page == PG_GROOVE && (st->az > 6 || st->az < -6)) g_fill(mx + 1, my + 1, 6, 6, C_PAPER);   /* behind: smaller */
+            else g_fill(mx, my, 8, 8, C_PAPER);
         }
         if (st->prob < 100) {                          /* chance: a meter up the left edge */
             int mh = (CHT - 18) * st->prob / 100;
