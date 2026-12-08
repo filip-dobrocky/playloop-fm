@@ -461,8 +461,7 @@ static float vk[BLK];
  * stems' buffer: STEMS and 3D do not run together (no pool or RAM left for both; the stems are mono anyway) */
 static union { float stem[ENG_NCH][STEM_N]; float bin[ENG_NCH][HIST + BLK]; } sb PL_POOL;
 typedef char sb_fits[HIST + BLK <= STEM_N ? 1 : -1];
-static volatile int8_t tk_az[ENG_NCH], tk_el[ENG_NCH] = {-1, -1, -1, -1};
-static uint8_t bin_fresh[ENG_NCH];                 /* 0: the past in sb.bin is not this track's */
+static uint8_t tk_pos[ENG_NCH] PL_POOL;            /* 0: no 3D, else 1 + el * HRTF_NAZ + az (the audio interrupt's) */
 
 static inline float hrir_dot(const float *h, const float *x)   /* x: the newest sample, older ones before it */
 {
@@ -474,10 +473,9 @@ static inline float hrir_dot(const float *h, const float *x)   /* x: the newest 
 
 static void track_bin(int c, float *l, float *r, int m)   /* l: the track's mono in, l / r: its two ears out */
 {
-    int az = tk_az[c], el = tk_el[c], mz = (HRTF_NAZ - az) % HRTF_NAZ, j;   /* the right ear: the mirror's left */
+    int az = (tk_pos[c] - 1) % HRTF_NAZ, el = (tk_pos[c] - 1) / HRTF_NAZ, mz = (HRTF_NAZ - az) % HRTF_NAZ, j;   /* right ear: the mirror's left */
     float *b = sb.bin[c];
     const float *hl = HRIR[el][az], *hr = HRIR[el][mz], *xl = b + HIST - HRITD[el][az], *xr = b + HIST - HRITD[el][mz];
-    if (!bin_fresh[c]) { for (j = 0; j < HIST; j++) b[j] = 0.0f; bin_fresh[c] = 1; }
     for (j = 0; j < m; j++) b[HIST + j] = l[j];
     for (j = 0; j < m; j++) { l[j] = hrir_dot(hl, xl + j); r[j] = hrir_dot(hr, xr + j); }
     for (j = 0; j < HIST; j++) b[j] = b[m + j];
@@ -659,8 +657,12 @@ static void fire_event(const eng_event_t *e)
     if (e->kind == 1) { duck = 0.2f; return; }
     if (e->ch >= ENG_NCH || e->snd >= ENG_NSND || e->bank >= ENG_NBANK) return;
     kit_get(&p, e->bank, e->ch, e->snd);
-    if (e->el >= 0 && e->el < HRTF_NEL && e->az >= 0 && e->az < HRTF_NAZ) { tk_az[e->ch] = e->az; tk_el[e->ch] = e->el; }
-    else { tk_el[e->ch] = -1; bin_fresh[e->ch] = 0; }
+    if (e->el >= 0 && e->el < HRTF_NEL && e->az >= 0 && e->az < HRTF_NAZ) {
+        if (!tk_pos[e->ch] && !stems_on) { int j; for (j = 0; j < HIST; j++) sb.bin[e->ch][j] = 0.0f; }   /* a new past */
+        tk_pos[e->ch] = (uint8_t)(1 + e->el * HRTF_NAZ + e->az);
+    } else {
+        tk_pos[e->ch] = 0;
+    }
     if ((e->mamt > 0.001f && e->mto != e->snd) || e->tone != 0.0f) {
         patch_t t = p;
         if (e->mamt > 0.001f && e->mto != e->snd && e->mto < ENG_NSND) {
@@ -776,8 +778,8 @@ static void render_block(float *outl, float *outr, int n)
                 float gi = 0.5f + dv01 * 5.5f, dout = 1.0f / pl_ftanh(gi);
                 for (j = 0; j < m; j++) { st_l[j] = pl_ftanh(st_l[j] * gi) * dout; st_r[j] = pl_ftanh(st_r[j] * gi) * dout; }
             }
-            if (stems_on) bin_fresh[c] = 0;
-            else if (tk_el[c] >= 0) track_bin(c, st_l, st_r, m);
+            if (stems_on) tk_pos[c] = 0;                   /* (their buffer: 3D starts afresh with the next note) */
+            else if (tk_pos[c]) track_bin(c, st_l, st_r, m);
             gl = g * (pn > 0.0f ? 1.0f - pn : 1.0f);
             gr = g * (pn < 0.0f ? 1.0f + pn : 1.0f);
             for (j = 0; j < m; j++) {
