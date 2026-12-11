@@ -10,6 +10,12 @@ Newest first.
   tempo screen (KNOB 1), next to the 3D switch (KNOB 2). HRTFs: MIT KEMAR (Gardner and Martin, 1994).
 - **3D:** LFO again on the LFO page scatters the track's places at random, held: back to the centre (or only the
   held steps).
+- **Sounds:** a new factory bank of 40 microsound sounds (short, quiet clicks, knocks, ticks and woody or ceramic
+  hits, a few longer rings), 10 per track; the first four of each track are the default kit. Songs saved with the old
+  48 sounds load with the new sound of the same track.
+- **Random:** the styles give way to operations on the pattern (KNOB 1) with an amount (KNOB 2): new, add, thin,
+  repeat, shuffle, rotate, reverse, invert, vary, ratchet, slots, sounds (new sounds from the bank), length. ARP
+  again: on the track; held: on all four.
 
 ## 1.4.4
 

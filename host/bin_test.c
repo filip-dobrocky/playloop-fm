@@ -11,6 +11,9 @@
 void plat_midi_rt(uint8_t st) { (void)st; }   /* the engine's MIDI clock out: not here */
 
 static float L[8 * GAP], R[8 * GAP];
+static float KIT[ENG_NCH * ENG_NSND][ENG_NPARAM] = {   /* S 1: a broadband snare, whatever the factory kit holds */
+    [ENG_NSND] = {1, 185, 0, 0.22f, 0, 0.12f, 8, 2, 1800, 0.8f, 0, 0, 0.30f, 0.55f, 0.30f, 220, 3, 0.90f},
+};
 
 static void ear(const float *x, double *en, int *on)
 {
@@ -28,6 +31,7 @@ int main(void)
     double el_[7], er_[7];
     int ol[7], or_[7], c, i;
     eng_init(SR);
+    eng_set_kit_source(KIT, sizeof KIT[0], 0);
     eng_set_mix(1.0f, 0.0f, 0.0f, 0.0f);
     for (c = 0; c < 7; c++) eng_trigger(1, 0, (uint32_t)(c * GAP + 64), 0.8f, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, AZ[c], EL[c]);
     for (i = 0; i < 7 * GAP; i += 128) eng_render(L + i, R + i, 128);

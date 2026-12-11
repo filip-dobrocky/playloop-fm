@@ -321,12 +321,14 @@ int lab_first(int fam)
     return 0;
 }
 
+int lab_default(int fam, int s) { return lab_first(fam) + s; }
+
 void kit_default(void)                   /* the factory kit in every pattern; only the first owns it */
 {
     int i, s, n;
     for (i = 0; i < NTRK; i++)
         for (s = 0; s < 4; s++) {
-            S.kit[0][i][s] = lab_factory(lab_first(i) + s);
+            S.kit[0][i][s] = lab_factory(lab_default(i, s));
             S.shape[0][i][s].tune = 0; S.shape[0][i][s].dec = 0; S.shape[0][i][s].tone = 0;
             S.shape[0][i][s].to = KIT_TO[i][s];
         }

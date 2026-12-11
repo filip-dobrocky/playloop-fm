@@ -2,7 +2,7 @@
 
 PlayLoop, the drum machine for the Playdate, as a standalone firmware for the **M-VAVE FM-1**, built on
 top of [Felucca](https://github.com/hugelton/Felucca) (boot, drivers, flash, USB, OTA update entry point).
-Four tracks × 16 steps, 48 factory sounds plus your own synth, 16 punch-in effects, patterns, song mode,
+Four tracks × 16 steps, 40 factory sounds (microsound clicks and knocks) plus your own synth, 16 punch-in effects, patterns, song mode,
 a random generator and a library of 16 songs in the internal flash.
 
 Graphics: 1-bit like on the Playdate, redrawn for the FM-1's 240 × 240 display, with a selectable colour palette
@@ -35,8 +35,8 @@ the 16 white keys, and the knob bar at the bottom shows what KNOB 1–4 currentl
 
 **Pages:** HOME steps (volume, ratchet, chance, loops; HOME again: Tracks, an overview of all four tracks, KNOB 1–4 = length of K/S/H/P, white key = end of the selected track, hold K/S/H/P + knob = its clock x2, x1, /2 or /4, i.e. 1/32 to 1/4, shown under its length) · SCL pitch · LFO groove (place round
 the head, height, delay, note length; see 3D below) · ENV sound (ENV again: dice, gentle at first,
-then stronger) · EDIT synth parameters (again: next column) · ARP random (styles: four, break, euclid, electro, hip hop, glitch, idm, trap, clicks, dnb, dub, garage, footwork, ambient; tap: re-roll the track,
-hold: everything including the kit) · FX punch-in effects · GLO mix (the sum, with the K S H P rail beside it; hold K/S/H/P and KNOB 1–4 set that track’s level, pan, drive and reverb send, saved with the song) (again: Setup: COLORS 7 palettes (NIGHT, AMBER and one for each FM-1 case colour: TEAL, BLUE, LILAC, FLAME, BONE), each normal and inverted · USB BOTH/ONLY/STEMS/GRID/DRUM (GRID: a pad controller plays the punch-ins; DRUM: the four middle pads play the tracks K S / H P, with velocity; pressing both lower corner pads together switches live); Launchpad and grid: hold a track pad and tap a step = the track ends there; monome grid (FTDI and CDC models, 64 or 128) directly on the FM-1 port: set GRID, it is the left 8×8 as with the Launchpad, on the 128 the right half holds morph (column 9) plus play and REC (top) · LEDS · SYNC OFF, MIDI IN, PULSE (Pocket Operator / Volca clock on the left, only with headphones), BT OUT, BT IN: see “Syncing”) · SEQ patterns (hold one,
+then stronger) · EDIT synth parameters (again: next column) · ARP random (KNOB 1 an operation: new, add, thin, repeat, shuffle, rotate, reverse, invert, vary, ratchet, slots, sounds, length; KNOB 2 its amount; tap: the track,
+hold: all four tracks) · FX punch-in effects · GLO mix (the sum, with the K S H P rail beside it; hold K/S/H/P and KNOB 1–4 set that track’s level, pan, drive and reverb send, saved with the song) (again: Setup: COLORS 7 palettes (NIGHT, AMBER and one for each FM-1 case colour: TEAL, BLUE, LILAC, FLAME, BONE), each normal and inverted · USB BOTH/ONLY/STEMS/GRID/DRUM (GRID: a pad controller plays the punch-ins; DRUM: the four middle pads play the tracks K S / H P, with velocity; pressing both lower corner pads together switches live); Launchpad and grid: hold a track pad and tap a step = the track ends there; monome grid (FTDI and CDC models, 64 or 128) directly on the FM-1 port: set GRID, it is the left 8×8 as with the Launchpad, on the 128 the right half holds morph (column 9) plus play and REC (top) · LEDS · SYNC OFF, MIDI IN, PULSE (Pocket Operator / Volca clock on the left, only with headphones), BT OUT, BT IN: see “Syncing”) · SEQ patterns (hold one,
 tap another = copy; again: song with pattern and repeats per position; on the song page hold SEQ: fill song, SEQ = patterns with notes, SAVE = all 16) · SAVE library (SAVE again: save, hold a key: load).
 
 **Effects (FX + white key):** REP, ROLL, HALF, SKIP · REV, TAPE, ECHO, SPEW · FILTER, SWEEP, CRUSH, FUZZ ·

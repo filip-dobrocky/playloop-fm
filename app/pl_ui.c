@@ -309,8 +309,8 @@ static void knob(int k, int d)
         break;
     }
     case PG_RANDOM:
-        if (k == 0) SET.rnd_style = (uint8_t)pl_clampi(SET.rnd_style + d, 0, NSTYLES - 1);
-        else if (k == 1) SET.rnd_density = (uint8_t)pl_clampi(SET.rnd_density + d, 1, 8);
+        if (k == 0) SET.rnd_op = (uint8_t)pl_clampi(SET.rnd_op + d, 0, NOPS - 1);
+        else if (k == 1) SET.rnd_amount = (uint8_t)pl_clampi(SET.rnd_amount + d, 1, 8);
         else if (k == 2) {                            /* evolve: 0 off .. 100, in fives */
             int was = Q.ev_amt;
             Q.ev_amt = pl_clampi(Q.ev_amt + d * 5, 0, 100);
@@ -390,14 +390,12 @@ static void roll(int all)
     undo_touch(U_RANDOM, Q.cur_slot, 0);
     if (all) {
         int i;
-        rnd_new_cuts();
-        rnd_kit(-1);
-        for (i = 0; i < NTRK; i++) rnd_track(i);
-        g_fmt(msg, sizeof msg, "rolled %s + kit", style_name(SET.rnd_style));
+        for (i = 0; i < NTRK; i++) rnd_apply(SET.rnd_op, i);
+        g_fmt(msg, sizeof msg, "%s all", rnd_op_name(SET.rnd_op));
     } else {
         static const char TR[4] = {'K', 'S', 'H', 'P'};
-        rnd_track(Q.cur);
-        g_fmt(msg, sizeof msg, "rolled %c", TR[Q.cur]);
+        rnd_apply(SET.rnd_op, Q.cur);
+        g_fmt(msg, sizeof msg, "%s %c", rnd_op_name(SET.rnd_op), TR[Q.cur]);
     }
     {
         int s;
@@ -530,7 +528,7 @@ static void clear_action(void)                    /* CLEAR held: what it clears 
         break;
     case PG_SOUND: case PG_SYNTH:
         undo_touch(U_SOUND, Q.cur, snd_cur());
-        KIT(Q.cur, snd_cur()) = lab_factory(lab_first(Q.cur) + snd_cur());
+        KIT(Q.cur, snd_cur()) = lab_factory(lab_default(Q.cur, snd_cur()));
         SHAPE(Q.cur, snd_cur()).tune = SHAPE(Q.cur, snd_cur()).dec = SHAPE(Q.cur, snd_cur()).tone = 0;
         kit_send(Q.cur, snd_cur());
         toast("sound reset");

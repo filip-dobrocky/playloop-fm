@@ -157,6 +157,7 @@ static int pattern_used(const pattern_t *p)
  * sound as its number), each distinct kit once (16 sound numbers and 16 shapes), and every pattern names
  * its kit. A pattern saved without one takes the kit in use when it comes up. */
 #define MAXSND 255
+#define OLD_NF 48                /* 1.0-1.4 had 48 factory sounds, 12 a track: below this, one of those */
 static const sound_t *snd_tab[MAXSND];
 static int8_t kit_of[SLOTS];
 
@@ -233,7 +234,7 @@ int store_song_encode(uint8_t *buf, int cap)
     w8(&w, ns);
     for (k = 0; k < ns; k++) {
         int f = factory_of(snd_tab[k]);
-        if (f >= 0) { w8(&w, 1); w8(&w, f); continue; }
+        if (f >= 0) { w8(&w, 1); w8(&w, OLD_NF + f); continue; }
         w8(&w, 0);
         wname(&w, snd_tab[k]->name);
         for (i = 0; i < ENG_NPARAM; i++) wf(&w, snd_tab[k]->p[i]);
@@ -318,7 +319,10 @@ static sound_t sound_at(const uint8_t *buf, int len, int at)
 {
     rbuf_t r = {buf, len, at, 0};
     sound_t v;
-    if (r8(&r) == 1) return lab_factory(r8(&r));
+    if (r8(&r) == 1) {
+        int f = r8(&r);
+        return lab_factory(f >= OLD_NF ? f - OLD_NF : lab_default(f / 12, f % 4));
+    }
     read_sound(&r, &v);
     return v;
 }
@@ -370,7 +374,7 @@ int store_song_decode(const uint8_t *buf, int len)
             kr.at = kits_at + ref[n] * NTRK * 4 * 5;
             for (i = 0; i < NTRK * 4; i++) {
                 int t = r8(&kr);
-                S.kit[n][i / 4][i % 4] = t < ns ? sound_at(buf, len, snd_at[t]) : lab_factory(lab_first(i / 4) + i % 4);
+                S.kit[n][i / 4][i % 4] = t < ns ? sound_at(buf, len, snd_at[t]) : lab_factory(lab_default(i / 4, i % 4));
                 read_shape(&kr, &S.shape[n][i / 4][i % 4]);
             }
             S.kown[n] = 1;
@@ -426,7 +430,7 @@ int store_user_encode(uint8_t *buf, int cap)
     int u, k;
     w8(&w, 'P'); w8(&w, 'L'); w8(&w, 'U'); w8(&w, '1');
     w8(&w, (uint8_t)(SET.palette | 0x80u)); w8(&w, SET.invert); w8(&w, SET.leds); w8(&w, SET.sync >= 3 ? SET.sync + 3 : SET.sync);
-    w8(&w, SET.rnd_style); w8(&w, SET.rnd_density); w8(&w, SET.lib_open); w8(&w, (uint8_t)((SET.usb_only == 1) | SET.screen_safe << 1 | (SET.usb_only == 2) << 2 | SET.bin << 3));
+    w8(&w, SET.rnd_op); w8(&w, SET.rnd_amount); w8(&w, SET.lib_open); w8(&w, (uint8_t)((SET.usb_only == 1) | SET.screen_safe << 1 | (SET.usb_only == 2) << 2 | SET.bin << 3));
     for (u = 0; u < NUSER; u++) if (user_used[u]) m |= 1u << u;
     w32(&w, m);
     for (u = 0; u < NUSER; u++) {
@@ -459,8 +463,8 @@ int store_user_decode(const uint8_t *buf, int len)
         SET.sync = (uint8_t)(sy >= 6 ? sy - 3 : sy == 5 ? 0 : sy > 2 ? sy - 2 : sy);
         if (SET.sync == 2) SET.sync = 1;              /* (PHONES is gone: PULSE is that now) */
     }
-    SET.rnd_style = (uint8_t)pl_clampi(r8(&r), 0, NSTYLES - 1);
-    SET.rnd_density = (uint8_t)pl_clampi(r8(&r), 1, 8);
+    SET.rnd_op = (uint8_t)pl_clampi(r8(&r), 0, NOPS - 1);
+    SET.rnd_amount = (uint8_t)pl_clampi(r8(&r), 1, 8);
     SET.lib_open = (uint8_t)pl_clampi(r8(&r), 0, SLOTS);
     {   /* (was a spare 0: older saves play on both, at the fast screen clock) */
         int b = r8(&r);

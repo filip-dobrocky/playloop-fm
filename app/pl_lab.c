@@ -211,7 +211,7 @@ void lab_browse_name(int ch, int snd, char *buf, int cap)
 void lab_revert(int ch, int snd)
 {
     int i = list_find(KIT(ch, snd).name);
-    KIT(ch, snd) = i >= 0 ? list_get(i, 0, 0) : lab_factory(lab_first(ch) + snd);
+    KIT(ch, snd) = i >= 0 ? list_get(i, 0, 0) : lab_factory(lab_default(ch, snd));
     kit_send(ch, snd);
     if (!Q.playing) seq_audition(ch, snd);
 }

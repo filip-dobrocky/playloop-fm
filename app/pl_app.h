@@ -143,7 +143,7 @@ typedef struct {                         /* a channel's runtime */
 #define PL_NPAL 7                        /* colour palettes, each plain and inverted (pl_platform.h has the colours) */
 
 typedef struct {                         /* settings (saved with the user sounds) */
-    uint8_t palette, invert, leds, sync, swing_view, rnd_style, rnd_density, lib_open;
+    uint8_t palette, invert, leds, sync, swing_view, rnd_op, rnd_amount, lib_open;
     uint8_t screen_safe;                 /* 1: the panel at 12 MHz (C held at power-on toggles it) */
     uint8_t usb_only;                    /* 1: the device's own output is silent while a computer records over USB */
     uint8_t bin;                         /* 1: binaural (3D) placement for headphones */
@@ -242,6 +242,7 @@ void kit_send_all(void);                 /* every pattern's kit */
 void kit_default(void);
 sound_t lab_factory(int n);
 int lab_first(int fam);                  /* first factory sound of a family 0..3 */
+int lab_default(int fam, int s);         /* the default kit's sound of a family, slot 0..3 */
 int lab_family(char f);
 void lab_changed(int ch, int snd);       /* a value moved: mark, send, audition */
 void lab_dice(int ch, int snd, int strength);   /* 1 nudge, 2 mix, 3 wild */
@@ -271,12 +272,9 @@ void shape_adjust(int ch, int snd, int row, int d);
 void shape_text(int ch, int snd, int row, char *buf, int cap);
 
 /* the randomizer */
-typedef struct { const char *name; } style_info_t;
-extern const int NSTYLES;
-const char *style_name(int i);
-void rnd_track(int ch);
-void rnd_kit(int only);                  /* -1 every channel */
-void rnd_new_cuts(void);
+extern const int NOPS;
+const char *rnd_op_name(int i);
+void rnd_apply(int op, int ch);          /* an operation on a track of the pattern on screen, SET.rnd_amount */
 /* evolve: the bar line (from the sequencer), the step a track plays now (the pattern's, varied), keep */
 void ev_bar(uint32_t bar);
 const step_t *ev_step(int ch, const track_t *tr, int play, int len);

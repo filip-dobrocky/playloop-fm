@@ -1,0 +1,47 @@
+wait 3600
+tap ARP
+echo --- new, then each operation on all tracks (hold ARP)
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+turn K1 1
+tap ARP 900
+pat
+echo --- amount 8, rotate on K only
+turn K2 4
+turn K1 -7
+tap ARP
+pat
+shot random

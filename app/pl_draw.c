@@ -377,16 +377,16 @@ static void knob_slots(kslot_t *k, char *cap, int capn, const char **hint)
         *hint = "EDIT: next";
         break;
     case PG_RANDOM:
-        slot_label(&k[0], "Style"); pl_strncpy(k[0].value, style_name(SET.rnd_style), 20); upcase(k[0].value);
-        k[0].frac = SET.rnd_style / (float)(NSTYLES - 1);
-        slot_label(&k[1], "Density"); g_itoa(SET.rnd_density, k[1].value); k[1].frac = (SET.rnd_density - 1) / 7.0f;
+        slot_label(&k[0], "Op"); pl_strncpy(k[0].value, rnd_op_name(SET.rnd_op), 20); upcase(k[0].value);
+        k[0].frac = SET.rnd_op / (float)(NOPS - 1);
+        slot_label(&k[1], "Amount"); g_itoa(SET.rnd_amount, k[1].value); k[1].frac = (SET.rnd_amount - 1) / 7.0f;
         slot_label(&k[2], "Evolve");
         if (Q.ev_amt) g_fmt(k[2].value, 20, "%d%%", Q.ev_amt); else pl_strncpy(k[2].value, "OFF", 20);
         k[2].frac = Q.ev_amt / 100.0f;
         slot_label(&k[3], "Every");
         g_fmt(k[3].value, 20, "%d BAR%s", 1 << Q.ev_every, Q.ev_every ? "S" : "");
         k[3].frac = Q.ev_every / 3.0f;
-        g_fmt(cap, capn, "ARP: roll %c", TRK[Q.cur]);
+        g_fmt(cap, capn, "ARP: %s %c", rnd_op_name(SET.rnd_op), TRK[Q.cur]);
         *hint = "hold ARP: all, SAVE: new";
         break;
     case PG_FX: {
