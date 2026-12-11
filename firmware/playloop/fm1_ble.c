@@ -110,13 +110,13 @@ static void bt_bind(void)
     bt_ok = (uint8_t)ble_configure(&platform);
 }
 
-/* the other FM-1: a BLE-MIDI device with one of these names (FOMAJAM "FOMAJAM 1A2B", AMB-PSY "AMB-PSY 1A2B"; another
+/* the other FM-1: a BLE-MIDI device with one of these names (FOMAJAM "FOMAJAM 1A2B", another
  * PlayLoop FM's Bluetooth build does not advertise) */
 static int bt_is_fm1(const char *n)
 {
-    static const char *const P[2] = {"FOMAJAM", "AMB-PSY"};
+    static const char *const P[1] = {"FOMAJAM"};
     int k, i;
-    for (k = 0; k < 2; k++) {
+    for (k = 0; k < 1; k++) {
         for (i = 0; P[k][i] && n[i] == P[k][i]; i++) ;
         if (!P[k][i]) return 1;
     }
