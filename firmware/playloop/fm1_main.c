@@ -896,6 +896,18 @@ static void fm1_fault(const fm1_crash_t *c)  /* a fault: the record survives, th
         for (i = 0; i < 8u; i++) b[3 + i] = H[(v >> (28u - 4u * i)) & 15u];
         b[11] = 0;
         g_caps(b, 8, 60, 2, C_PAPER);
+        v = c->emu;
+        b[0] = 'E'; b[1] = 'M'; b[2] = ' ';
+        for (i = 0; i < 8u; i++) b[3 + i] = H[(v >> (28u - 4u * i)) & 15u];
+        g_caps(b, 8, 80, 2, C_PAPER);
+        v = c->dbg;
+        b[0] = 'D'; b[1] = 'B'; b[2] = ' ';
+        for (i = 0; i < 8u; i++) b[3 + i] = H[(v >> (28u - 4u * i)) & 15u];
+        g_caps(b, 8, 100, 2, C_PAPER);
+        v = c->sp;
+        b[0] = 'S'; b[1] = 'P'; b[2] = ' ';
+        for (i = 0; i < 8u; i++) b[3 + i] = H[(v >> (28u - 4u * i)) & 15u];
+        g_caps(b, 8, 120, 2, C_PAPER);
     }
     lcd_full = 1;
     lcd_flush();
